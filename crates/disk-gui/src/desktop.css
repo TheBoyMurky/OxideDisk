@@ -1,0 +1,64 @@
+window {
+  background-color: @theme_bg_color;
+}
+.topbar {
+  padding: 11px 18px;
+  border-bottom: 1px solid alpha(@theme_fg_color, 0.12);
+}
+.brand-mark {
+  color: @theme_selected_fg_color;
+  background: @theme_selected_bg_color;
+  border-radius: 9px;
+  padding: 8px;
+}
+.brand { font-size: 16px; font-weight: 800; }
+.sidebar {
+  background-color: mix(@theme_bg_color, @theme_base_color, 0.45);
+  border-right: 1px solid alpha(@theme_fg_color, 0.12);
+}
+.sidebar-heading, .device-icon { color: alpha(@theme_fg_color, 0.75); }
+.sidebar-heading { font-weight: 700; }
+.device-list { background: transparent; }
+.device-list row {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  margin: 3px 10px;
+  padding: 9px;
+}
+.device-list row:selected {
+  background: alpha(@theme_selected_bg_color, 0.19);
+  border-color: alpha(@theme_selected_bg_color, 0.58);
+  color: @theme_fg_color;
+}
+.device-model, .panel-title { font-weight: 700; }
+.muted { opacity: 0.73; }
+.mono { font-family: monospace; }
+.inspector-heading { font-size: 25px; font-weight: 800; }
+.hero {
+  padding: 20px;
+  border-radius: 13px;
+  border: 1px solid alpha(@theme_fg_color, 0.14);
+  background: linear-gradient(120deg, alpha(@theme_selected_bg_color, 0.13), @theme_base_color 58%);
+}
+.card {
+  border-radius: 10px;
+  border: 1px solid alpha(@theme_fg_color, 0.15);
+  background-color: @theme_base_color;
+  padding: 14px;
+}
+.stat-value { font-size: 20px; font-weight: 750; }
+.stat-label { opacity: 0.76; }
+.health-value { font-size: 28px; font-weight: 800; }
+.health-bad { color: mix(#df413b, @theme_fg_color, 0.25); }
+.health-warn { color: mix(#b56a09, @theme_fg_color, 0.25); }
+.health-good { color: mix(#2c9468, @theme_fg_color, 0.25); }
+.statusbar {
+  padding: 8px 16px;
+  background-color: mix(@theme_bg_color, @theme_base_color, 0.55);
+  border-top: 1px solid alpha(@theme_fg_color, 0.13);
+}
+.inspector notebook > header { background-color: @theme_bg_color; }
+.attribute-table row { padding: 4px 2px; }
+.attribute-table row:not(:selected):nth-child(even) {
+  background-color: alpha(@theme_fg_color, 0.045);
+}

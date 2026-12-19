@@ -1,0 +1,27 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 0
+  },
+  "device": {
+    "protocol": "NVMe"
+  },
+  "smart_status": {
+    "passed": true
+  },
+  "nvme_smart_health_information_log": {
+    "critical_warning": 0,
+    "temperature": 40,
+    "available_spare": 100,
+    "percentage_used": 3,
+    "data_units_read_s": "18446744073709551617",
+    "data_units_written": 321,
+    "power_cycles": 46,
+    "power_on_hours": 1234,
+    "media_errors": 0,
+    "num_err_log_entries": 0
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 0
+  },
+  "device": {
+    "protocol": "ATA"
+  },
+  "smart_status": {
+    "passed": true
+  },
+  "ata_smart_attributes": {
+    "table": [
+      {
+        "id": 5,
+        "name": "Reallocated_Sector_Ct",
+        "value": 100,
+        "worst": 100,
+        "thresh": 10,
+        "raw": {
+          "value": 0,
+          "string": "0"
+        }
+      }
+    ]
+  },
+  "ata_smart_self_test_log": {
+    "standard": {
+      "table": [
+        {
+          "type": {
+            "value": 1,
+            "string": "Short offline"
+          },
+          "status": {
+            "value": 16
+          },
+          "lifetime_hours": 99
+        },
+        {
+          "type": {
+            "value": 1,
+            "string": "Short offline"
+          },
+          "status": {
+            "value": 32
+          },
+          "lifetime_hours": 98
+        }
+      ]
+    }
+  },
+  "ata_smart_error_log": {
+    "summary": {
+      "count": 0
+    }
+  },
+  "rotation_rate": 7200,
+  "ata_smart_data": {
+    "self_test": {
+      "status": {
+        "value": 246,
+        "remaining_percent": 60
+      }
+    }
+  }
+}

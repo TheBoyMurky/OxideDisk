@@ -1,0 +1,31 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 0
+  },
+  "device": {
+    "protocol": "SCSI"
+  },
+  "smart_status": {
+    "passed": true
+  },
+  "scsi_error_counter_log": {
+    "read": {
+      "total_uncorrected_errors": 4
+    }
+  },
+  "scsi_self_test_0": {
+    "result": {
+      "value": 7
+    },
+    "power_on_time": {
+      "hours": 123
+    },
+    "lba_first_failure": {
+      "value": 456
+    }
+  }
+}

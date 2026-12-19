@@ -1,0 +1,34 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 8
+  },
+  "device": {
+    "protocol": "NVMe"
+  },
+  "smart_status": {
+    "passed": false
+  },
+  "nvme_smart_health_information_log": {
+    "critical_warning": 2,
+    "percentage_used": 9
+  },
+  "nvme_self_test_log": {
+    "current_self_test_operation": {
+      "value": 1
+    },
+    "current_self_test_completion_percent": 60,
+    "table": [
+      {
+        "self_test_result": {
+          "value": 2
+        },
+        "lba": 1,
+        "power_on_hours": 3
+      }
+    ]
+  }
+}

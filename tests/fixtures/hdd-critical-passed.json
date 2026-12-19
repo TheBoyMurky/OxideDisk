@@ -1,0 +1,82 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 192
+  },
+  "device": {
+    "protocol": "ATA"
+  },
+  "smart_status": {
+    "passed": true
+  },
+  "ata_smart_attributes": {
+    "table": [
+      {
+        "id": 197,
+        "name": "Current_Pending_Sector",
+        "value": 100,
+        "worst": 99,
+        "thresh": 0,
+        "raw": {
+          "value": 369,
+          "string": "369"
+        }
+      },
+      {
+        "id": 5,
+        "name": "Reallocated_Sector_Ct",
+        "value": 100,
+        "worst": 99,
+        "thresh": 0,
+        "raw": {
+          "value": 0,
+          "string": "0"
+        }
+      }
+    ]
+  },
+  "ata_smart_self_test_log": {
+    "standard": {
+      "table": [
+        {
+          "type": {
+            "value": 1,
+            "string": "Short offline"
+          },
+          "status": {
+            "value": 112
+          },
+          "lifetime_hours": 2032,
+          "lba": 90001
+        },
+        {
+          "type": {
+            "value": 1,
+            "string": "Short offline"
+          },
+          "status": {
+            "value": 121
+          },
+          "lifetime_hours": 2031,
+          "lba": 90001
+        }
+      ]
+    }
+  },
+  "ata_smart_error_log": {
+    "summary": {
+      "count": 3531
+    }
+  },
+  "rotation_rate": 7200,
+  "user_capacity": {
+    "bytes": 1000000000000
+  },
+  "model_family": "Seagate Barracuda 7200",
+  "power_on_time": {
+    "hours": 2032
+  }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "disk-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+desktop = ["dep:gtk", "dep:libc"]
+
+[dependencies]
+disk-core.workspace = true
+disk-discovery.workspace = true
+disk-diagnostics.workspace = true
+disk-health.workspace = true
+disk-security.workspace = true
+disk-smart.workspace = true
+serde_json.workspace = true
+gtk = { package = "gtk4", version = "0.10", features = ["v4_6"], optional = true }
+libc = { workspace = true, optional = true }
+
+[[bin]]
+name = "oxidedisk-gtk"
+path = "src/main.rs"
+required-features = ["desktop"]

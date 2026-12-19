@@ -1,0 +1,67 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 0
+  },
+  "device": {
+    "protocol": "ATA"
+  },
+  "smart_status": {
+    "passed": true
+  },
+  "ata_smart_attributes": {
+    "table": [
+      {
+        "id": 5,
+        "name": "Reallocated_Sector_Ct",
+        "value": 100,
+        "worst": 99,
+        "thresh": 0,
+        "raw": {
+          "value": 0,
+          "string": "0"
+        }
+      },
+      {
+        "id": 250,
+        "name": "Unrecognized",
+        "value": 100,
+        "worst": 99,
+        "thresh": 0,
+        "raw": {
+          "value": 999,
+          "string": "999"
+        }
+      }
+    ]
+  },
+  "ata_smart_self_test_log": {
+    "standard": {
+      "table": [
+        {
+          "type": {
+            "value": 1,
+            "string": "Short offline"
+          },
+          "status": {
+            "value": 0
+          },
+          "lifetime_hours": 120
+        }
+      ]
+    }
+  },
+  "ata_smart_error_log": {
+    "summary": {
+      "count": 0
+    }
+  },
+  "rotation_rate": 7200,
+  "model_family": "Seagate Barracuda",
+  "temperature": {
+    "current": 31
+  }
+}

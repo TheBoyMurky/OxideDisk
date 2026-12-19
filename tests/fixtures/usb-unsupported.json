@@ -1,0 +1,15 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "exit_status": 1,
+    "messages": [
+      {
+        "severity": "error",
+        "string": "/dev/sdz: Unknown USB bridge [0x0000:0x0000 (0x000)]"
+      }
+    ]
+  }
+}

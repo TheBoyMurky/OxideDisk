@@ -1,0 +1,41 @@
+name: Workspace checks
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: rustup component add --toolchain stable rustfmt clippy
+      - run: cargo +stable fmt --all --check
+      - run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo +stable test --locked --workspace
+      - run: cargo +stable build --locked --release --workspace
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable
+      - run: cargo +stable install --locked cargo-audit@0.22.2 cargo-deny@0.22.3
+      - run: cargo audit
+      - run: cargo deny check
+
+  desktop:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update
+      - run: sudo apt-get install -y --no-install-recommends libgtk-4-dev xvfb xauth
+      - run: rustup update stable
+      - run: rustup component add --toolchain stable clippy
+      - run: cargo +stable clippy --locked -p disk-gui --all-targets --features desktop -- -D warnings
+      - run: cargo +stable test --locked -p disk-gui --features desktop
+      - run: GTK_A11Y=none GSK_RENDERER=cairo xvfb-run -a dbus-run-session -- cargo +stable test --locked -p disk-gui --features desktop --bin oxidedisk-gtk -- --ignored
+      - run: cargo +stable build --locked --release -p disk-gui --features desktop

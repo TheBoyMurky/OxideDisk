@@ -7,6 +7,7 @@ use std::{
 };
 
 pub struct LinuxDiscovery;
+pub struct MonitoringDiscovery;
 
 #[derive(Deserialize)]
 struct Inventory {
@@ -43,27 +44,37 @@ struct Entry {
 
 impl Discovery for LinuxDiscovery {
     fn discover(&self) -> Result<Vec<Device>, Error> {
-        let sequences: HashMap<_, _> = fs::read_dir("/sys/class/block")?
-            .filter_map(|entry| {
-                let name = entry.ok()?.file_name().into_string().ok()?;
-                let sequence = disk_security::disk_sequence(&name)?;
-                Some((name, sequence))
-            })
-            .collect();
-        let output = disk_security::inventory()?;
-        if output.status != 0 {
-            return Err(Error::Process(format!(
-                "lsblk exited with status {}",
-                output.status
-            )));
-        }
-        parse(&output.stdout, |name| {
-            let location = fs::canonicalize(Path::new("/sys/class/block").join(name)).ok();
-            let sequence =
-                disk_security::disk_sequence(name).filter(|seq| sequences.get(name) == Some(seq));
-            (location, sequence)
-        })
+        discover(disk_security::inventory)
     }
+}
+
+impl Discovery for MonitoringDiscovery {
+    fn discover(&self) -> Result<Vec<Device>, Error> {
+        discover(disk_security::monitoring_inventory)
+    }
+}
+
+fn discover(inventory: fn() -> Result<disk_security::Output, Error>) -> Result<Vec<Device>, Error> {
+    let sequences: HashMap<_, _> = fs::read_dir("/sys/class/block")?
+        .filter_map(|entry| {
+            let name = entry.ok()?.file_name().into_string().ok()?;
+            let sequence = disk_security::disk_sequence(&name)?;
+            Some((name, sequence))
+        })
+        .collect();
+    let output = inventory()?;
+    if output.status != 0 {
+        return Err(Error::Process(format!(
+            "lsblk exited with status {}",
+            output.status
+        )));
+    }
+    parse(&output.stdout, |name| {
+        let location = fs::canonicalize(Path::new("/sys/class/block").join(name)).ok();
+        let sequence =
+            disk_security::disk_sequence(name).filter(|seq| sequences.get(name) == Some(seq));
+        (location, sequence)
+    })
 }
 
 fn clean(value: Option<String>) -> Option<String> {

@@ -1,3 +1,4 @@
+mod bench_ui;
 mod views;
 
 use disk_core::{Device, Discovery, Error, Health, Protocol, Report, TestRequest};
@@ -22,12 +23,26 @@ use views::{body, card, label, page, scroll};
 
 enum Reply {
     Inventory(Vec<Device>),
-    Inspection(Box<Report>),
+    BenchHistory(Vec<serde_json::Value>),
+    BenchResult(
+        Box<disk_benchmark::Report>,
+        Vec<serde_json::Value>,
+        Option<String>,
+    ),
+    Inspection(Box<Report>, StoredHistory),
     Scan(SurfaceReport),
     Test {
         request: TestRequest,
         estimated_seconds: Option<u64>,
     },
+}
+
+type RecordedHistory = Vec<(u64, disk_core::monitoring::Metrics)>;
+
+#[derive(Default)]
+struct StoredHistory {
+    samples: RecordedHistory,
+    error: Option<String>,
 }
 
 struct Ui {
@@ -45,6 +60,11 @@ struct Ui {
     report: RefCell<Option<Rc<Report>>>,
     scan_report: RefCell<Option<Rc<SurfaceReport>>>,
     history: RefCell<History>,
+    bench_history: RefCell<Vec<serde_json::Value>>,
+    bench_result: RefCell<Option<Box<disk_benchmark::Report>>>,
+    bench_error: RefCell<Option<String>>,
+    use_system_service: Cell<bool>,
+    recorded: RefCell<StoredHistory>,
     busy: Cell<bool>,
     rebuilding: Cell<bool>,
     temperature: Cell<i64>,
@@ -145,14 +165,29 @@ impl Ui {
             Err(error) => {
                 if matches!(error, Error::DeviceChanged | Error::InvalidDevice(_)) {
                     self.report.borrow_mut().take();
+                    self.recorded.replace(StoredHistory::default());
                     self.scan_report.borrow_mut().take();
                     self.tracking.set(false);
                     self.render();
                 }
                 self.set_status(&error.to_string());
             }
+            Ok(Reply::BenchHistory(rows)) => {
+                self.bench_history.replace(rows);
+                self.bench_error.replace(None);
+                self.set_status(self.language.text("Ready"));
+                self.render();
+            }
+            Ok(Reply::BenchResult(report, rows, error)) => {
+                self.bench_result.replace(Some(report));
+                self.bench_history.replace(rows);
+                self.bench_error.replace(error);
+                self.set_status(self.language.text("Benchmark finished"));
+                self.render();
+            }
             Ok(Reply::Inventory(devices)) => self.populate(devices),
-            Ok(Reply::Inspection(report)) => {
+            Ok(Reply::Inspection(report, recorded)) => {
+                self.recorded.replace(recorded);
                 let previous_running =
                     self.report.borrow().as_ref().is_some_and(|report| {
                         report.diagnostics.test_execution.running == Some(true)
@@ -303,6 +338,7 @@ impl Ui {
         *self.selection.borrow_mut() = selected;
         if changed {
             self.report.borrow_mut().take();
+            self.recorded.replace(StoredHistory::default());
             self.scan_report.borrow_mut().take();
             self.tracking.set(false);
             self.set_status(self.language.text("No inspection yet"));
@@ -323,9 +359,29 @@ impl Ui {
             return;
         };
         let policy = self.policy();
+        let use_service = self.use_system_service.get();
         self.run_job("Inspecting device…", false, move |_, _| {
-            service::inspect(LinuxDiscovery, Smartctl, policy, &device)
-                .map(|report| Reply::Inspection(Box::new(report)))
+            let report = if use_service {
+                service::inspect(
+                    LinuxDiscovery,
+                    disk_ipc::SystemDiagnostics { interactive: true },
+                    policy,
+                    &device,
+                )?
+            } else {
+                service::inspect(LinuxDiscovery, Smartctl, policy, &device)?
+            };
+            let recorded = match service::recorded_history(&device) {
+                Ok(samples) => StoredHistory {
+                    samples,
+                    error: None,
+                },
+                Err(error) => StoredHistory {
+                    samples: Vec::new(),
+                    error: Some(error.to_string()),
+                },
+            };
+            Ok(Reply::Inspection(Box::new(report), recorded))
         });
     }
 
@@ -353,10 +409,10 @@ impl Ui {
         let action = RefCell::new(Some(action));
         dialog.connect_response(move |dialog, response| {
             dialog.close();
-            if response == gtk::ResponseType::Accept {
-                if let Some(action) = action.borrow_mut().take() {
-                    action(true);
-                }
+            if response == gtk::ResponseType::Accept
+                && let Some(action) = action.borrow_mut().take()
+            {
+                action(true);
             }
         });
         dialog.present();
@@ -367,11 +423,17 @@ impl Ui {
             return;
         };
         let policy = self.policy();
+        let use_service = self.use_system_service.get();
         self.run_job("Sending self-test command…", false, move |_, _| {
-            let receipt = service::issue_test(&device, &policy, request, confirmed)?;
+            let estimated_seconds = if use_service {
+                disk_ipc::system_self_test(&device, request, true)?;
+                None
+            } else {
+                service::issue_test(&device, &policy, request, confirmed)?.estimated_seconds
+            };
             Ok(Reply::Test {
                 request,
-                estimated_seconds: receipt.estimated_seconds,
+                estimated_seconds,
             })
         });
     }
@@ -442,7 +504,12 @@ impl Ui {
                 self.append_tab("Surface analysis", &self.scan_page());
                 self.append_tab(
                     "History",
-                    &views::history(self.language, report, &self.history.borrow()),
+                    &views::history(
+                        self.language,
+                        report,
+                        &self.history.borrow(),
+                        &self.recorded.borrow(),
+                    ),
                 );
                 let alerts = page();
                 alerts.append(&views::findings(self.language, report));
@@ -450,6 +517,7 @@ impl Ui {
                 self.append_tab("Reports", &self.reports(report));
             }
         }
+        self.append_tab("Benchmark", &bench_ui::build(self));
         self.append_tab("Settings", &self.settings());
         self.notebook
             .set_current_page(Some(selected_page.min(self.notebook.n_pages() - 1)));
@@ -535,7 +603,11 @@ impl Ui {
             ),
         ]
         .into_iter()
-        .filter(|(_, supported, _, _)| *supported == Some(true))
+        .filter(|(_, supported, request, _)| {
+            *supported == Some(true)
+                && (!self.use_system_service.get()
+                    || matches!(request, TestRequest::Short | TestRequest::Extended))
+        })
         .collect();
         let idle = execution.running == Some(false)
             && (snapshot.protocol != Protocol::Ata || execution.offline_running == Some(false));
@@ -804,6 +876,17 @@ impl Ui {
                 }
             }
         });
+        let system =
+            gtk::CheckButton::with_label(self.language.text("Use authorized system diagnostics"));
+        system.set_active(self.use_system_service.get());
+        let weak = Rc::downgrade(self);
+        system.connect_toggled(move |switch| {
+            if let Some(ui) = weak.upgrade() {
+                ui.use_system_service.set(switch.is_active());
+                ui.render();
+            }
+        });
+        panel.append(&system);
         panel.append(&label(self.language.text("Theme"), "panel-title"));
         panel.append(&theme);
         for (title, minimum, maximum, value) in [
@@ -948,6 +1031,11 @@ fn build_shell(app: &gtk::Application, language: Catalog) -> Rc<Ui> {
         selection: RefCell::default(),
         report: RefCell::default(),
         history: RefCell::default(),
+        bench_history: RefCell::default(),
+        bench_result: RefCell::default(),
+        bench_error: RefCell::default(),
+        use_system_service: Cell::new(false),
+        recorded: RefCell::default(),
         scan_report: RefCell::default(),
         busy: Cell::new(false),
         rebuilding: Cell::new(false),
@@ -986,10 +1074,10 @@ fn connect_controls(app: &gtk::Application, ui: &Rc<Ui>) {
     });
     let weak = Rc::downgrade(ui);
     ui.stop.connect_clicked(move |_| {
-        if let Some(ui) = weak.upgrade() {
-            if let Some(cancelled) = ui.cancellation.borrow().as_ref() {
-                cancelled.store(true, Ordering::Relaxed);
-            }
+        if let Some(ui) = weak.upgrade()
+            && let Some(cancelled) = ui.cancellation.borrow().as_ref()
+        {
+            cancelled.store(true, Ordering::Relaxed);
         }
     });
     let action = gio::SimpleAction::new("inspect", None);
@@ -1006,7 +1094,7 @@ fn connect_controls(app: &gtk::Application, ui: &Rc<Ui>) {
         let Some(ui) = weak.upgrade() else {
             return glib::ControlFlow::Break;
         };
-        if ui.tracking.get() && !ui.busy.get() {
+        if ui.tracking.get() && !ui.busy.get() && !ui.use_system_service.get() {
             ui.inspect();
         }
         glib::ControlFlow::Continue
@@ -1042,10 +1130,10 @@ fn main() -> glib::ExitCode {
         let weak = Rc::downgrade(&ui);
         let active = Rc::downgrade(&state);
         ui.window.connect_close_request(move |_| {
-            if let Some(ui) = weak.upgrade() {
-                if let Some(cancelled) = ui.cancellation.borrow().as_ref() {
-                    cancelled.store(true, Ordering::Relaxed);
-                }
+            if let Some(ui) = weak.upgrade()
+                && let Some(cancelled) = ui.cancellation.borrow().as_ref()
+            {
+                cancelled.store(true, Ordering::Relaxed);
             }
             if let Some(active) = active.upgrade() {
                 active.borrow_mut().take();
@@ -1109,8 +1197,11 @@ mod tests {
             &device,
         )
         .unwrap();
-        ui.receive(Ok(Reply::Inspection(Box::new(receipt))));
-        assert_eq!(ui.notebook.n_pages(), 10);
+        ui.receive(Ok(Reply::Inspection(
+            Box::new(receipt),
+            StoredHistory::default(),
+        )));
+        assert_eq!(ui.notebook.n_pages(), 11);
         ui.window.present();
         let main = glib::MainContext::default();
         while main.pending() {

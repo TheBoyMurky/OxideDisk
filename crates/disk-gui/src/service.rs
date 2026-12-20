@@ -111,3 +111,35 @@ pub fn surface_scan(
     }
     scan::scan(device.id.clone(), &mut reader, options, cancelled, progress)
 }
+
+/// Returns locally readable monitoring samples without contacting the device.
+pub fn recorded_history(
+    device: &Device,
+) -> Result<Vec<(u64, disk_core::monitoring::Metrics)>, disk_storage::Error> {
+    if !device.persistent_id {
+        return Ok(Vec::new());
+    }
+    let path = match std::env::var_os("OXIDEDISK_HISTORY_DB") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => disk_storage::default_path()?,
+    };
+    let store = match disk_storage::Store::read_only(&path) {
+        Ok(store) => store,
+        Err(disk_storage::Error::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Vec::new());
+        }
+        Err(error) => return Err(error),
+    };
+    let Some(rows) = store.history_optional(&device.id, 120, false)? else {
+        return Ok(Vec::new());
+    };
+    let mut result = Vec::new();
+    for row in rows.into_iter().rev() {
+        if let Some(time) = row["time"].as_u64()
+            && !row["metrics"].is_null()
+        {
+            result.push((time, serde_json::from_value(row["metrics"].clone())?));
+        }
+    }
+    Ok(result)
+}

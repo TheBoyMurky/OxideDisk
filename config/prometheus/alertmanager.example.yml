@@ -1,0 +1,12 @@
+route:
+  receiver: oxidedisk-webhook
+  group_by: ["alertname", "instance"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: oxidedisk-webhook
+    webhook_configs:
+      - url: http://127.0.0.1:9000/alerts
+        send_resolved: true

@@ -6,8 +6,8 @@
 | 1. Core MVP | Complete | Build and run the standalone CLI. List and classify devices; resolve stable IDs when available. Parse ATA, NVMe and SCSI JSON; expose incomplete and unsupported acquisition; preserve raw reports. The 1 TB regression returns Critical with SMART PASSED. Run fixture tests without disk access. |
 | 2. Diagnostics | CLI complete | Expose supported self-tests, scheduling and history, account for cancellation, preserve first-error LBAs, and implement a cancellable read-only surface scan aligned to logical sector size. |
 | 3. Desktop | Complete | Implement GTK4 inspection and diagnostic views with accessible keyboard navigation, background work, and English and Brazilian Portuguese strings. |
-| 4. Monitoring | Planned | Add SQLite migrations and retention, attachment tracking with udev, configurable polling, alerts and recovery, and systemd lifecycle. Verify persistence across path changes. |
-| 5. Enterprise | Planned | Add authorized D-Bus operations, local opt-in Prometheus metrics, alert integrations, audit history, and fio benchmarks confined to owned temporary files. |
+| 4. Monitoring | Complete | Add SQLite migrations and retention, attachment tracking with udev, configurable polling, alerts and recovery, and systemd lifecycle. Verify persistence across path changes. |
+| 5. Enterprise | Complete | Add authorized D-Bus operations, local opt-in Prometheus metrics, alert integrations, audit history, and fio benchmarks confined to owned temporary files. |
 | 6. Release | Planned | Verify distro builds, hardware capabilities, security, and performance; publish packages, SBOMs, checksums and user documentation. |
 
 ## Local baseline
@@ -25,7 +25,7 @@ Current limitations include adapter-specific USB behavior, drive identity ambigu
 
 ## Phase 2 implementation
 
-The CLI can start, observe, and cancel supported ATA/SAT and NVMe firmware tests. Delayed starts and completion waits run in the client. The device retains its own history, and callers can opt into a private JSON Lines operation record. Durable schedule execution and unattended notifications remain part of Phase 4. SCSI/SAS remains history-only for self-tests pending capability and hardware validation.
+The CLI can start, observe, and cancel supported ATA/SAT and NVMe firmware tests. Delayed starts and completion waits run in the client. The device retains its own history, and callers can opt into a private JSON Lines operation record. Phase 4 adds durable schedule execution and monitoring notifications. SCSI/SAS remains history-only for self-tests pending capability and hardware validation.
 
 Surface scans use read-only direct I/O and the logical sector size of the opened attachment. Reports preserve deadlines, cancellation, failed ranges, and latency and coverage per map cell. The desktop visualization remains part of Phase 3. Live diagnostic verification remains opt-in on designated hardware.
 
@@ -38,4 +38,26 @@ The optional GTK4 desktop shares discovery, SMART parsing, health evaluation, se
 
 Formatting, strict Clippy, 22 ordinary tests, and the GTK fixture test under Xvfb passed. The release workspace build included the GTK binary. The inventory smoke check on Mint also verified filesystem usage fields. RustSec and all cargo-deny checks passed. cargo-deny warned about multiple transitive versions of syn, windows-link, and windows-sys. No physical device diagnostics ran during this milestone.
 
-The desktop keeps history and preferences for the current session. Alert delivery, persistence, and daemon integration belong to Phase 4. Benchmark controls and performance history depend on Phase 5.
+The desktop keeps history and preferences for the current session. Phase 4 adds alert delivery, persistent monitoring history, and daemon integration. Benchmark controls and performance history depend on Phase 5.
+
+
+## Phase 4 implementation
+
+OxideDisk includes a sequential, standby-aware collector, udev reconciliation, persistent SQLite inventory and health samples, deduplicated alerts and recoveries, durable one-shot test scheduling, and a hardened systemd unit. Journald records alert transitions, and desktop delivery is opt-in. The CLI exports history and alerts, verifies databases, and creates consistent backups. The GTK history charts can read persisted measurements available to the current user.
+
+Verification passed formatting, strict Clippy, the desktop-enabled release build, 28 ordinary tests, and one GTK virtual-display test. Fixture and CLI verification covered identity across device-path changes, standby deferrals, cooldown and recovery, private state files, interrupted scheduling, backup integrity, and CSV export. systemd-analyze verified the unit with its executable path set to the release binary. No service was installed or started and no physical-disk diagnostics were run.
+
+The dependency audit and license checks passed with a scoped exception for the unused bundled SQLite copy and a version-specific Zlib license allowance. CI checks that the bundled SQLite features stay disabled. The verification host links Ubuntu's patched system SQLite package. Controller-specific privilege validation and deployment testing remain release gates.
+
+
+## Phase 5 implementation
+
+The collector can expose its stored health data on an opt-in IPv4 loopback endpoint. The CLI also emits Prometheus text for Node Exporter. Metrics labels use database-local numeric identifiers that are not reused after retirement. The local inventory command provides a mapping. Prometheus alert rules, an Alertmanager receiver example, and a Grafana dashboard live under `config/`.
+
+The CLI and desktop run sequential or random fio workloads in a caller-selected filesystem. Each test uses an anonymous temporary regular file. The report includes IOPS, throughput, total latency, percentiles, and temperature when available. SQLite keeps benchmark history. Schema version 2 migrates monitoring history in place and adds private audit records for privileged operations.
+
+A separate system-bus service authorizes inspection and supported self-test operations with Polkit. It binds authorization to the actual sender and revalidates the device attachment before dispatch. The maintained zbus 6 line raises the workspace minimum to Rust 1.89. Both the service and the metrics listener require explicit setup.
+
+Verification passed strict Clippy, formatting, 34 workspace tests, isolated D-Bus, loopback metrics, and GTK tests, and the desktop-enabled release build. systemd-analyze verified both unit files using the built binaries. The prior four-workload fio smoke test used an anonymous RAM-backed file. The repository's end-to-end fio test remains opt-in and runs in CI with distro fio installed. Audit and dependency license checks passed with the documented system-SQLite exception.
+
+No services were installed or started on the host. Physical-disk performance, running the privileged service on a real system bus, and distribution packaging remain Phase 6 verification work.

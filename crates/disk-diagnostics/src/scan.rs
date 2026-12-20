@@ -218,9 +218,9 @@ pub fn scan(
     let sector = u64::from(sector_bytes);
     let block = options.block_size as u64;
     if sector == 0
-        || capacity % sector != 0
+        || !capacity.is_multiple_of(sector)
         || block < sector
-        || block % sector != 0
+        || !block.is_multiple_of(sector)
         || options.block_size > MAX_READ_BYTES
         || options.slow.is_zero()
         || options.severe <= options.slow

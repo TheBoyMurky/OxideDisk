@@ -1,0 +1,15 @@
+{
+  "profile": "desktop",
+  "poll_seconds": 300,
+  "wake_disks": false,
+  "retention_days": 30,
+  "samples_per_device": 2880,
+  "database_mib": 512,
+  "alert_cooldown_seconds": 3600,
+  "temperature_warning_celsius": 55,
+  "endurance_warning_percent": 90,
+  "desktop_notifications": false,
+  "metrics_port": null,
+  "preserve_raw": false,
+  "allow_scheduled_tests": false
+}

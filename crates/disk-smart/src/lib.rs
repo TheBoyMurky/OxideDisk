@@ -337,3 +337,54 @@ fn populate_scsi(data: &Value, snapshot: &mut Snapshot) {
         })
         .collect();
 }
+
+/// Separate expected low-power deferrals from diagnostic failures.
+pub fn collect_without_waking(device: &Device) -> Result<Option<Snapshot>, Error> {
+    if device.rotational == Some(false) {
+        return Smartctl.collect(device).map(Some);
+    }
+    if !matches!(device.transport.as_deref(), Some("ata" | "sata"))
+        || device.kind != DeviceKind::Physical
+    {
+        return Ok(None);
+    }
+    let output = disk_security::standby_safe_snapshot(device)?;
+    let raw =
+        String::from_utf8(output.stdout).map_err(|error| Error::InvalidData(error.to_string()))?;
+    let snapshot = parse(raw, output.status)?;
+    if power_deferred(output.status, &snapshot.messages) {
+        Ok(None)
+    } else {
+        Ok(Some(snapshot))
+    }
+}
+
+fn power_deferred(status: u8, messages: &[String]) -> bool {
+    messages.iter().any(|message| match status {
+        200 => message.starts_with("Device is in ") && message.contains("mode, exit(200)"),
+        201 => message.starts_with("CHECK POWER MODE ") && message.ends_with("exit(201)"),
+        _ => false,
+    })
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+
+    #[test]
+    fn standby_status_requires_the_matching_smartctl_message() {
+        assert!(power_deferred(
+            200,
+            &["Device is in STANDBY mode, exit(200)".into()]
+        ));
+        assert!(power_deferred(
+            201,
+            &["CHECK POWER MODE not implemented, exit(201)".into()]
+        ));
+        assert!(!power_deferred(200, &[]));
+        assert!(!power_deferred(
+            2,
+            &["Device is in STANDBY mode, exit(200)".into()]
+        ));
+    }
+}

@@ -1,0 +1,4 @@
+[advisories]
+# This advisory concerns the bundled SQLite source. CI verifies that the
+# workspace uses only the system SQLite library, patched by the distribution.
+ignore = ["RUSTSEC-2026-0459"]

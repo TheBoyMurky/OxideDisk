@@ -13,11 +13,14 @@ desktop = ["dep:gtk", "dep:libc"]
 
 [dependencies]
 disk-core.workspace = true
+disk-benchmark.workspace = true
+disk-ipc.workspace = true
 disk-discovery.workspace = true
 disk-diagnostics.workspace = true
 disk-health.workspace = true
 disk-security.workspace = true
 disk-smart.workspace = true
+disk-storage.workspace = true
 serde_json.workspace = true
 gtk = { package = "gtk4", version = "0.10", features = ["v4_6"], optional = true }
 libc = { workspace = true, optional = true }

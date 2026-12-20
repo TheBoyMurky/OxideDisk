@@ -1,0 +1,20 @@
+[package]
+name = "disk-benchmark"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+disk-core.workspace = true
+disk-security.workspace = true
+disk-discovery.workspace = true
+disk-smart.workspace = true
+disk-storage.workspace = true
+libc.workspace = true
+tempfile.workspace = true
+serde.workspace = true
+serde_json.workspace = true

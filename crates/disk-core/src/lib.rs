@@ -1,3 +1,5 @@
+pub mod monitoring;
+
 use serde::Serialize;
 use serde_json::Value;
 use std::{fmt, path::PathBuf};

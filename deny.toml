@@ -1,6 +1,9 @@
 [graph]
 all-features = true
 
+[advisories]
+ignore = [{ id = "RUSTSEC-2026-0459", reason = "The workspace links distribution SQLite. CI rejects bundled SQLite features, and the host library must receive its distribution security updates." }]
+
 [licenses]
 allow = ["Apache-2.0", "GPL-3.0-only", "MIT", "Unicode-3.0", "Apache-2.0 WITH LLVM-exception"]
 confidence-threshold = 0.9
@@ -12,3 +15,7 @@ wildcards = "deny"
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+
+[[licenses.exceptions]]
+crate = "foldhash@0.1.5"
+allow = ["Zlib"]

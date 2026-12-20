@@ -33,7 +33,7 @@ impl ReadOnlyBlock {
         if sector == 0
             || !sector.is_power_of_two()
             || capacity == 0
-            || capacity % u64::from(sector) != 0
+            || !capacity.is_multiple_of(u64::from(sector))
             || device
                 .logical_sector_bytes
                 .is_some_and(|value| value != sector)

@@ -10,6 +10,12 @@
 | `report DEVICE` | Emits the versioned report, including the original smartctl JSON as a string. |
 | `test start/status/cancel DEVICE` | Manages supported device self-tests. See the [diagnostics guide](diagnostics.md). |
 | `scan DEVICE` | Verifies logical blocks with read-only I/O and emits a scan report. |
+| `monitor` | Runs the foreground monitoring collector. |
+| `history DEVICE` | Exports persisted health and SMART metrics. |
+| `database status/inventory/alerts/audit/check/backup` | Queries and maintains monitoring state. |
+| `schedule add/list/cancel` | Manages the durable one-shot self-test queue. |
+| `metrics` | Exports Prometheus text from the monitoring database. |
+| `benchmark run/history` | Benchmarks a temporary file and queries saved results. |
 | `doctor` | Checks system executable paths and sysfs access without SMART collection. |
 
 Use an exact path or identifier from `list`. Support depends on the controller, device, kernel access, and installed smartmontools version. USB bridges may lack passthrough. A device that appears as physical inside a VM may be an emulated device. If the kernel does not expose a disk sequence or the attachment changes during inspection, the CLI rejects the probe. An unavailable collection can indicate permissions, a disconnected device, or a tool error.
@@ -32,3 +38,5 @@ Device commands accept `--temperature-warning` in degrees Celsius (default 55), 
 ## Native Cargo install
 
 Run `cargo install --locked --path crates/disk-cli` from a checkout. To update, check out the desired release and repeat the install command. Remove a Cargo installation with `cargo uninstall disk-cli`. The standalone CLI creates no database or service configuration. Self-test operation records are optional.
+
+The [monitoring guide](monitoring.md) documents persistence, scheduling, and service configuration.

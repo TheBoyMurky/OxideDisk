@@ -35,6 +35,17 @@ impl Metric {
         }
     }
 
+    pub fn recorded(self, metrics: &disk_core::monitoring::Metrics) -> Option<f64> {
+        match self {
+            Self::Temperature => metrics.temperature_celsius.map(|value| value as f64),
+            Self::Pending => metrics.pending_sectors.map(|value| value as f64),
+            Self::Reallocated => metrics.reallocated_sectors.map(|value| value as f64),
+            Self::Uncorrectable => metrics.uncorrectable_sectors.map(|value| value as f64),
+            Self::PowerHours => metrics.power_on_hours.map(|value| value as f64),
+            Self::Endurance => metrics.endurance_used.map(|value| value as f64),
+        }
+    }
+
     fn value(self, snapshot: &Snapshot) -> Option<f64> {
         let attr = |meaning| {
             snapshot
@@ -84,10 +95,10 @@ impl History {
         let identity = history_key(report);
         self.order.retain(|id| id != &identity);
         self.order.push_back(identity.clone());
-        if self.order.len() > HISTORY_DEVICES {
-            if let Some(oldest) = self.order.pop_front() {
-                self.devices.remove(&oldest);
-            }
+        if self.order.len() > HISTORY_DEVICES
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.devices.remove(&oldest);
         }
         let history = self.devices.entry(identity).or_default();
         history.push_back(Sample {

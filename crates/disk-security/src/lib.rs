@@ -1,6 +1,8 @@
 //! Fixed subprocess grammar and validation of Linux block device attachments.
 use disk_core::{Device, Error};
+pub mod benchmark;
 pub mod block;
+pub mod hotplug;
 pub mod self_test;
 use std::{
     ffi::OsStr,
@@ -20,6 +22,9 @@ use std::{
 pub enum Tool {
     Lsblk,
     Smartctl,
+    Udevadm,
+    NotifySend,
+    Fio,
 }
 
 impl Tool {
@@ -27,11 +32,16 @@ impl Tool {
         match self {
             Self::Lsblk => "lsblk",
             Self::Smartctl => "smartctl",
+            Self::Udevadm => "udevadm",
+            Self::NotifySend => "notify-send",
+            Self::Fio => "fio",
         }
     }
     pub fn executable(self) -> Result<PathBuf, Error> {
         let directories = match self {
-            Self::Lsblk => ["/usr/bin", "/bin", "/usr/sbin", "/sbin"],
+            Self::Lsblk | Self::Udevadm | Self::NotifySend | Self::Fio => {
+                ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+            }
             Self::Smartctl => ["/usr/sbin", "/sbin", "/usr/bin", "/bin"],
         };
         directories
@@ -51,26 +61,52 @@ pub struct Output {
 }
 
 pub fn inventory() -> Result<Output, Error> {
+    block_inventory(true)
+}
+
+pub fn monitoring_inventory() -> Result<Output, Error> {
+    block_inventory(false)
+}
+
+fn block_inventory(filesystems: bool) -> Result<Output, Error> {
     const COLUMNS: &str = "NAME,KNAME,PATH,PKNAME,MAJ:MIN,TYPE,VENDOR,MODEL,SERIAL,REV,WWN,SIZE,TRAN,LOG-SEC,PHY-SEC,ROTA,PTTYPE,FSTYPE,FSUSED,FSSIZE,MOUNTPOINTS,RO";
+    const MONITORING_COLUMNS: &str = "NAME,KNAME,PATH,PKNAME,MAJ:MIN,TYPE,VENDOR,MODEL,SERIAL,REV,WWN,SIZE,TRAN,LOG-SEC,PHY-SEC,ROTA,RO";
+    let columns = if filesystems {
+        COLUMNS
+    } else {
+        MONITORING_COLUMNS
+    };
     run(
         Tool::Lsblk,
-        ["--json", "--bytes", "--all", "--list", "--output", COLUMNS],
+        ["--json", "--bytes", "--all", "--list", "--output", columns],
         Duration::from_secs(5),
     )
 }
 
 pub fn smart_snapshot(device: &Device) -> Result<Output, Error> {
+    smart_snapshot_with(device, &[])
+}
+
+// Fixed Linux ATA/SAT transports avoid the backend's wake-prone device autodetection.
+pub fn standby_safe_snapshot(device: &Device) -> Result<Output, Error> {
+    if !matches!(device.transport.as_deref(), Some("ata" | "sata")) {
+        return Err(Error::InvalidDevice(device.path.display().to_string()));
+    }
+    let driver = if device.kernel_name.starts_with("hd") {
+        "--device=ata"
+    } else {
+        "--device=sat"
+    };
+    smart_snapshot_with(device, &[driver, "--nocheck=standby,200,201"])
+}
+
+fn smart_snapshot_with(device: &Device, options: &[&str]) -> Result<Output, Error> {
     let before = validate(device)?;
-    let result = run(
-        Tool::Smartctl,
-        [
-            OsStr::new("--json=v"),
-            OsStr::new("--xall"),
-            OsStr::new("--"),
-            device.path.as_os_str(),
-        ],
-        Duration::from_secs(25),
-    );
+    let arguments = [OsStr::new("--json=v"), OsStr::new("--xall")]
+        .into_iter()
+        .chain(options.iter().map(OsStr::new))
+        .chain([OsStr::new("--"), device.path.as_os_str()]);
+    let result = run(Tool::Smartctl, arguments, Duration::from_secs(25));
     let after = validate(device)?;
     if before != after {
         return Err(Error::DeviceChanged);
@@ -159,10 +195,69 @@ fn run(
     run_command(tool, cmd, timeout)
 }
 
-fn run_command(tool: Tool, mut cmd: Command, timeout: Duration) -> Result<Output, Error> {
+fn run_command(tool: Tool, cmd: Command, timeout: Duration) -> Result<Output, Error> {
+    run_with_session(tool, cmd, timeout, None)
+}
+
+pub fn desktop_alert(rule: &str, recovered: bool, critical: bool) -> Result<(), Error> {
+    // SAFETY: geteuid queries the process credentials and takes no arguments.
+    let uid = unsafe { libc::geteuid() };
+    if uid == 0
+        || !rule
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
+    {
+        return Err(Error::Process("desktop notification unavailable".into()));
+    }
+    let address = format!("unix:path=/run/user/{uid}/bus");
+    if std::env::var("DBUS_SESSION_BUS_ADDRESS").as_deref() != Ok(address.as_str()) {
+        return Err(Error::Process(
+            "desktop notifications require a local user session bus".into(),
+        ));
+    }
+    let mut command = Command::new(Tool::NotifySend.executable()?);
+    let title = if recovered {
+        "Storage alert cleared"
+    } else {
+        "Storage alert"
+    };
+    let urgency = if critical && !recovered {
+        "critical"
+    } else {
+        "normal"
+    };
+    command.args([
+        "--app-name=OxideDisk",
+        "--icon=drive-harddisk",
+        "--urgency",
+        urgency,
+        "--",
+        title,
+        &rule.replace('_', " "),
+    ]);
+    let output = run_with_session(
+        Tool::NotifySend,
+        command,
+        Duration::from_secs(2),
+        Some(&address),
+    )?;
+    if output.status != 0 {
+        return Err(Error::Process("desktop notification failed".into()));
+    }
+    Ok(())
+}
+
+fn run_with_session(
+    tool: Tool,
+    mut cmd: Command,
+    timeout: Duration,
+    session_bus: Option<&str>,
+) -> Result<Output, Error> {
+    cmd.env_clear().env("LC_ALL", "C");
+    if let Some(address) = session_bus {
+        cmd.env("DBUS_SESSION_BUS_ADDRESS", address);
+    }
     let mut child = cmd
-        .env_clear()
-        .env("LC_ALL", "C")
         .current_dir("/")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

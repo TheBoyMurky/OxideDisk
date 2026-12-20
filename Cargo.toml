@@ -5,14 +5,26 @@ resolver = "3"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.89"
 license = "GPL-3.0-only"
 
 [workspace.dependencies]
 clap = { version = "4.6", features = ["derive"] }
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
+rusqlite = { version = "0.37", features = ["backup"] }
+signal-hook = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
+disk-daemon = { version = "0.1.0", path = "crates/disk-daemon" }
+disk-ipc = { version = "0.1.0", path = "crates/disk-ipc" }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "signal"] }
+zbus = { version = "6", default-features = false, features = ["tokio", "proxy", "service"] }
+disk-benchmark = { version = "0.1.0", path = "crates/disk-benchmark" }
+disk-telemetry = { version = "0.1.0", path = "crates/disk-telemetry" }
+tempfile = "3"
+disk-storage = { version = "0.1.0", path = "crates/disk-storage" }
 disk-core = { version = "0.1.0", path = "crates/disk-core" }
 disk-discovery = { version = "0.1.0", path = "crates/disk-discovery" }
 disk-diagnostics = { version = "0.1.0", path = "crates/disk-diagnostics" }

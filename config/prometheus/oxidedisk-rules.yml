@@ -1,0 +1,32 @@
+groups:
+  - name: oxidedisk
+    rules:
+      - alert: OxideDiskCriticalHealth
+        expr: oxidedisk_disk_health_status{state=~"critical|failed"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical storage health on {{ $labels.instance }}"
+          description: "Read OxideDisk device history for metrics ID {{ $labels.disk }}."
+      - alert: OxideDiskCollectionFailure
+        expr: oxidedisk_disk_collection_success == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Storage diagnostic collection failed on {{ $labels.instance }}"
+      - alert: OxideDiskPollingStale
+        expr: time() - oxidedisk_last_poll_timestamp_seconds > 3600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OxideDisk monitoring data is stale on {{ $labels.instance }}"
+      - alert: OxideDiskExporterDown
+        expr: up{job="oxidedisk"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "OxideDisk exporter is unreachable on {{ $labels.instance }}"

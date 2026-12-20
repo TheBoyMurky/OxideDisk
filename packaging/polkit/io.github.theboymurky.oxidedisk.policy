@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>OxideDisk</vendor>
+  <vendor_url>https://github.com/TheBoyMurky/OxideDisk</vendor_url>
+  <action id="io.github.theboymurky.oxidedisk.inspect">
+    <description>Read storage diagnostics</description>
+    <message>Administrator authentication is required to read storage diagnostics</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+  <action id="io.github.theboymurky.oxidedisk.self-test">
+    <description>Start or cancel a device self-test</description>
+    <message>Administrator authentication is required to change device self-test state</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

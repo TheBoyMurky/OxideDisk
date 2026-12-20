@@ -1,0 +1,39 @@
+[Unit]
+Description=OxideDisk authorized system diagnostics
+After=dbus.service
+Requires=dbus.service
+ConditionPathIsDirectory=/sys/class/block
+
+[Service]
+Type=dbus
+BusName=io.github.theboymurky.OxideDisk1
+ExecStart=/usr/bin/oxidedisk-ipc
+StateDirectory=oxidedisk-ipc
+StateDirectoryMode=0700
+UMask=0077
+TimeoutStopSec=60s
+Restart=on-failure
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+PrivateTmp=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX
+DevicePolicy=closed
+DeviceAllow=block-* r
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
+TasksMax=24
+MemoryMax=192M
+LimitNOFILE=128
+
+[Install]
+WantedBy=multi-user.target

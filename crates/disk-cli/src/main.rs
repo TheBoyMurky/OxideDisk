@@ -1,3 +1,5 @@
+mod benchmark;
+mod monitoring;
 mod self_test;
 mod surface;
 
@@ -17,7 +19,7 @@ use std::{
 #[command(
     name = "oxidedisk",
     version,
-    about = "Read-only Linux storage inspection"
+    about = "Linux storage health and diagnostics"
 )]
 struct Args {
     #[arg(long, global = true, value_enum, default_value_t = Format::Table)]
@@ -53,6 +55,30 @@ enum Command {
     Report(Target),
     /// Check required executable locations and Linux sysfs access.
     Doctor,
+    /// Export Prometheus text from the local monitoring database.
+    Metrics {
+        #[arg(long)]
+        database: Option<std::path::PathBuf>,
+    },
+    /// Run file-based storage benchmarks and query recorded results.
+    Benchmark {
+        #[command(subcommand)]
+        command: benchmark::Command,
+    },
+    /// Run the background collector in the foreground.
+    Monitor(disk_daemon::runtime::MonitorArgs),
+    /// Export stored monitoring history.
+    History(monitoring::HistoryArgs),
+    /// Check, back up, or query the monitoring database.
+    Database {
+        #[command(subcommand)]
+        command: monitoring::Database,
+    },
+    /// Queue, list, or cancel a scheduled device self-test.
+    Schedule {
+        #[command(subcommand)]
+        command: monitoring::Schedule,
+    },
     /// Verify a logical block range with sequential direct reads.
     Scan(surface::ScanArgs),
     /// Manage supported device self-tests.
@@ -72,19 +98,37 @@ struct Target {
     endurance_warning: u64,
     #[arg(long)]
     recommend_professional_recovery: bool,
+    /// Use the installed Polkit-authorized D-Bus inspection service.
+    #[arg(long)]
+    via_system_service: bool,
+    /// Allow the system service to ask Polkit for an interactive authorization.
+    #[arg(long, requires = "via_system_service")]
+    authorize: bool,
 }
 
 fn inspect(target: &Target) -> Result<Report, Error> {
-    Inspection {
-        discovery: LinuxDiscovery,
-        diagnostics: Smartctl,
-        assessor: Policy {
-            temperature_warning_celsius: target.temperature_warning,
-            endurance_warning_percent: target.endurance_warning,
-            recommend_professional_recovery: target.recommend_professional_recovery,
-        },
+    let assessor = Policy {
+        temperature_warning_celsius: target.temperature_warning,
+        endurance_warning_percent: target.endurance_warning,
+        recommend_professional_recovery: target.recommend_professional_recovery,
+    };
+    if target.via_system_service {
+        Inspection {
+            discovery: LinuxDiscovery,
+            diagnostics: disk_ipc::SystemDiagnostics {
+                interactive: target.authorize,
+            },
+            assessor,
+        }
+        .inspect(&target.device)
+    } else {
+        Inspection {
+            discovery: LinuxDiscovery,
+            diagnostics: Smartctl,
+            assessor,
+        }
+        .inspect(&target.device)
     }
-    .inspect(&target.device)
 }
 
 fn status(report: &Report, health_command: bool) -> u8 {
@@ -105,6 +149,18 @@ fn status(report: &Report, health_command: bool) -> u8 {
 
 fn run(args: Args) -> Result<(Value, u8), Error> {
     let result = match &args.command {
+        Command::Benchmark { command } => return benchmark::run(command),
+        Command::Metrics { .. } => {
+            return Err(Error::Process("metrics export requires text output".into()));
+        }
+        Command::Monitor(monitor) => {
+            disk_daemon::runtime::run(monitor)
+                .map_err(|error| Error::Process(error.to_string()))?;
+            return Ok((json!({"monitor":"stopped"}), 0));
+        }
+        Command::History(args) => return monitoring::history(args),
+        Command::Database { command } => return monitoring::maintenance(command),
+        Command::Schedule { command } => return monitoring::schedule(command),
         Command::Test { command } => return self_test::run(command),
         Command::Scan(scan) => return surface::run(scan, io::stderr().is_terminal()),
         Command::List { all } => {
@@ -279,6 +335,30 @@ fn render(out: &mut impl Write, value: &Value, format: Format, list: bool) -> io
             }
             Ok(())
         }
+        Format::Csv if value.is_array() => {
+            let items = value.as_array().into_iter().flatten();
+            let fields: std::collections::BTreeSet<_> = items
+                .clone()
+                .flat_map(|item| {
+                    item.as_object()
+                        .into_iter()
+                        .flatten()
+                        .map(|(key, _)| key.as_str())
+                })
+                .collect();
+            csv_row(out, fields.iter().copied())?;
+            for item in items {
+                csv_row(
+                    out,
+                    fields.iter().map(|key| {
+                        item[*key]
+                            .as_str()
+                            .map_or_else(|| item[*key].to_string(), str::to_owned)
+                    }),
+                )?;
+            }
+            Ok(())
+        }
         Format::Csv => {
             csv_row(out, ["field", "json_value"])?;
             for (key, field) in value.as_object().into_iter().flatten() {
@@ -291,6 +371,26 @@ fn render(out: &mut impl Write, value: &Value, format: Format, list: bool) -> io
 
 fn main() -> ExitCode {
     let args = Args::parse();
+    if let Command::Metrics { database } = args.command {
+        let result = database
+            .map(Ok)
+            .unwrap_or_else(disk_storage::default_path)
+            .and_then(|path| disk_telemetry::render(&path));
+        return match result {
+            Ok(text) => match io::stdout().lock().write_all(text.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) if error.kind() == io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("oxidedisk: {error}");
+                    ExitCode::from(3)
+                }
+            },
+            Err(error) => {
+                eprintln!("oxidedisk: {error}");
+                ExitCode::from(3)
+            }
+        };
+    }
     let format = args.format;
     let list = matches!(args.command, Command::List { .. });
     let scan = matches!(args.command, Command::Scan(_));
@@ -311,11 +411,11 @@ fn main() -> ExitCode {
     } else {
         render(&mut output, &value, format, list)
     };
-    if let Err(error) = rendered.and_then(|()| output.flush()) {
-        if error.kind() != io::ErrorKind::BrokenPipe {
-            eprintln!("oxidedisk: {error}");
-            return ExitCode::from(3);
-        }
+    if let Err(error) = rendered.and_then(|()| output.flush())
+        && error.kind() != io::ErrorKind::BrokenPipe
+    {
+        eprintln!("oxidedisk: {error}");
+        return ExitCode::from(3);
     }
     ExitCode::from(code)
 }

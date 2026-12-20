@@ -611,27 +611,43 @@ pub fn test_history(language: Catalog, content: &Row, report: &Report) {
     }
 }
 
-pub fn history(language: Catalog, report: &Report, history: &History) -> Row {
+pub(crate) fn history(
+    language: Catalog,
+    report: &Report,
+    history: &History,
+    recorded: &crate::StoredHistory,
+) -> Row {
     let content = page();
-    content.append(&label(
-        language.text("History from this session"),
-        "panel-title",
-    ));
-    let times: Vec<_> = history
-        .samples(report)
-        .map(|sample| sample.unix_seconds)
-        .collect();
-    if times.len() < 2 {
+    let title = if recorded.samples.is_empty() {
+        "History from this session"
+    } else {
+        "Monitoring and session history"
+    };
+    content.append(&label(language.text(title), "panel-title"));
+    if let Some(error) = &recorded.error {
+        content.append(&body(&format!(
+            "{} {error}",
+            language.text("Unable to read monitoring history.")
+        )));
+    }
+    if history.samples(report).count() + recorded.samples.len() < 2 {
         content.append(&body(
             language.text("Collect multiple inspections to plot a trend."),
         ));
     }
     for metric in Metric::ALL {
-        let points: Vec<_> = history
-            .samples(report)
-            .zip(times.iter())
-            .map(|(sample, time)| (*time, sample.value(metric)))
+        let mut points: Vec<_> = recorded
+            .samples
+            .iter()
+            .map(|(time, values)| (*time, metric.recorded(values)))
+            .chain(
+                history
+                    .samples(report)
+                    .map(|sample| (sample.unix_seconds, sample.value(metric))),
+            )
             .collect();
+        points.sort_by_key(|point| point.0);
+        points.dedup();
         let values: Vec<_> = points.iter().filter_map(|(_, value)| *value).collect();
         let panel = section(&content, language.text(metric.label()));
         let current = values.last().map(|value| format!("{value:.0}"));

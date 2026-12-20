@@ -27,6 +27,33 @@ impl Catalog {
             return english;
         }
         match english {
+            "Benchmark" => "Desempenho",
+            "File benchmark" => "Teste de desempenho com arquivo",
+            "Choose a writable folder. Every workload uses a temporary file; read tests initialize that file first." => {
+                "Escolha uma pasta gravável. Cada teste usa um arquivo temporário. Os testes de leitura inicializam esse arquivo antes da medição."
+            }
+            "Sequential read" => "Leitura sequencial",
+            "Sequential write" => "Gravação sequencial",
+            "Random read" => "Leitura aleatória",
+            "Random write" => "Gravação aleatória",
+            "Workload" => "Carga de trabalho",
+            "File size (MiB)" => "Tamanho do arquivo (MiB)",
+            "Queue depth" => "Profundidade da fila",
+            "Duration (seconds)" => "Duração (segundos)",
+            "Choose folder and run" => "Escolher pasta e executar",
+            "Choose a benchmark folder" => "Escolher pasta para o teste",
+            "Choose a local folder" => "Escolha uma pasta local",
+            "Load benchmark history" => "Carregar histórico de desempenho",
+            "Loading benchmark history…" => "Carregando histórico de desempenho…",
+            "Running benchmark…" => "Medindo desempenho…",
+            "Benchmark finished" => "Medição concluída",
+            "Latest result" => "Resultado mais recente",
+            "Mean latency" => "Latência média",
+            "Unable to save or load benchmark history." => {
+                "Não foi possível salvar ou carregar o histórico de desempenho."
+            }
+            "Benchmark history" => "Histórico de desempenho",
+            "Use authorized system diagnostics" => "Usar diagnósticos autorizados pelo sistema",
             "Sort attributes" => "Ordenar atributos",
             "Test type" => "Tipo de teste",
             "Operation progress" => "Progresso da operação",
@@ -197,6 +224,10 @@ impl Catalog {
             "Report saved" => "Relatório salvo",
             "Reports may contain serial numbers and other device identifiers." => {
                 "Relatórios podem conter números de série e outros identificadores."
+            }
+            "Monitoring and session history" => "Histórico de monitoramento e sessão",
+            "Unable to read monitoring history." => {
+                "Não foi possível ler o histórico de monitoramento."
             }
             "History from this session" => "Histórico desta sessão",
             "Collect multiple inspections to plot a trend." => {

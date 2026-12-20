@@ -67,3 +67,43 @@ flowchart LR
 The window admits one foreground job at a time. Worker replies update widgets on the GLib main context. Selection is disabled while a job is active so its result remains tied to the selected device. Session history is bounded and never associates a kernel-only identifier with a different attachment. The GTK process rejects root credentials and uses the caller's permissions. D-Bus and Polkit integration is a later service milestone.
 
 References [gtk-rs library and thread model](https://gtk-rs.org/gtk4-rs/stable/latest/docs/gtk4/).
+
+## Phase 4 monitoring
+
+```mermaid
+flowchart LR
+    Udev[udevadm block events] --> Collector[disk-daemon]
+    Tick[Poll interval and power policy] --> Collector
+    Collector --> Discovery[Lightweight inventory]
+    Collector --> SMART[Bounded smartctl probe]
+    Collector --> Journal[Journal port]
+    Journal --> SQLite[disk-storage SQLite]
+    Collector --> Alerts[Journald and optional desktop notices]
+    Collector --> Jobs[Durable self-test queue]
+    Jobs --> SQLite
+    Jobs --> Security[Shared self-test admission]
+    SQLite --> CLI[History and maintenance CLI]
+    SQLite --> GUI[Read-only desktop charts]
+```
+
+SQLite migrations use an application ID and schema version. The database keeps device identities, snapshots and measurements, alert transitions, durable schedules, configuration history, and the last completed cycle status. Inventory reconciliation and sample updates use short, separate transactions. No database transaction spans an external disk diagnostic. The collector records test dispatch intent before issuing a firmware command. Restart recovery marks interrupted dispatches as uncertain.
+
+The systemd unit restricts filesystem writes to its state directory and uses a read-only block-device policy. The service remains privileged enough for SMART ioctl access. A future IPC service can expose history to authorized GUI clients without changing the database permissions.
+
+## Phase 5 enterprise interfaces
+
+```mermaid
+flowchart LR
+    Prometheus --> Telemetry[Loopback metrics or textfile export]
+    Telemetry --> Store[SQLite monitoring state]
+    CLI[CLI and GTK] --> Bench[Benchmark service]
+    Bench --> File[Anonymous temporary filesystem file]
+    File --> Fio[Fixed fio job]
+    CLI --> IPC[OxideDisk system-bus service]
+    IPC --> Polkit[Authorize authenticated D-Bus sender]
+    Polkit --> Admit[Operation limit and attachment validation]
+    Admit --> Tools[Shared inspection and self-test backends]
+    Admit --> Audit[Private operation audit database]
+```
+
+SQLite schema version 2 adds benchmark and operation audit tables. The monitoring collector migrates schema version 1 at startup. The metrics exporter reads only committed data and names disks by local row ID. The benchmark runner inherits exactly the temporary file descriptor required by the fixed fio arguments. The optional IPC service keeps authority, device admission, and audit recording at the process boundary. It exports neither the benchmark runner nor the metrics database.
